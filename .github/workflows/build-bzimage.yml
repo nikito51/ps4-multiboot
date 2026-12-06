@@ -9,10 +9,11 @@ jobs:
       - name: Build Kernel
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc cpio libelf-dev libssl-dev dwarves clang lld llvm git build-essential flex bison python3
-          git -c http.userAgent="Mozilla/5.0" clone --depth 1 --branch ps4/7.3.3 https://gitlab.com ps4-linux
+          sudo apt-get install -y bc cpio libelf-dev libssl-dev dwarves clang lld llvm git build-essential flex bison python3 curl
+          curl -fL "https://gitlab.com" -o linux.tar.gz
+          mkdir ps4-linux && tar -xzf linux.tar.gz -C ps4-linux --strip-components=1
           cd ps4-linux
-          for p in ../patches/kernel/*.patch; do git apply "$p"; done
+          for p in ../patches/kernel/*.patch; do patch -p1 < "$p"; done
           while IFS= read -r line; do
             name="${line%%=*}"
             case "$line" in
@@ -21,6 +22,7 @@ jobs:
             esac
           done < ../config/ps4.config
           cp config .config
+          scripts/config --disable DEBUG_INFO_BTF
           make LLVM=1 olddefconfig
           make LLVM=1 -j$(nproc) bzImage
       - name: Upload bzImage
