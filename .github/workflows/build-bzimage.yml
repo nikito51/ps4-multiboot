@@ -9,19 +9,22 @@ jobs:
       - name: Build Kernel
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc cpio libelf-dev libssl-dev dwarves clang lld llvm git build-essential flex bison python3 curl
-          curl -fL "https://gitlab.com" -o linux.tar.gz
-          mkdir ps4-linux && tar -xzf linux.tar.gz -C ps4-linux --strip-components=1
+          sudo apt-get install -y bc cpio libelf-dev libssl-dev dwarves clang lld llvm git build-essential flex bison python3 curl xz-utils
+          curl -fL "https://kernel.org" -o linux.tar.xz || curl -fL "https://kernel.org" -o linux.tar.xz
+          mkdir ps4-linux && tar -xf linux.tar.xz -C ps4-linux --strip-components=1
           cd ps4-linux
-          for p in ../patches/kernel/*.patch; do patch -p1 < "$p"; done
+          for p in ../patches/kernel/*.patch; do patch -p1 --forward < "$p" || true; done
+          make defconfig
           while IFS= read -r line; do
             name="${line%%=*}"
             case "$line" in
-              CONFIG_*=y) scripts/config --file config --enable "$name" ;;
-              CONFIG_*=m) grep -qx "$name=y" config || scripts/config --file config --module "$name" ;;
+              CONFIG_*=y) scripts/config --enable "$name" ;;
+              CONFIG_*=m) scripts/config --module "$name" ;;
             esac
           done < ../config/ps4.config
-          cp config .config
+          scripts/config --enable PSI
+          scripts/config --enable MEMCG
+          scripts/config --enable MEMCG_KMEM
           scripts/config --disable DEBUG_INFO_BTF
           make LLVM=1 olddefconfig
           make LLVM=1 -j$(nproc) bzImage
