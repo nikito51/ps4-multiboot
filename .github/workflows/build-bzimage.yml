@@ -10,7 +10,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y bc cpio libelf-dev libssl-dev dwarves clang lld llvm git build-essential flex bison python3
-          git clone --depth 1 --branch ps4/7.3.3 https://gitlab.com ps4-linux
+          git -c http.userAgent="Mozilla/5.0" clone --depth 1 --branch ps4/7.3.3 https://gitlab.com ps4-linux
           cd ps4-linux
           for p in ../patches/kernel/*.patch; do git apply "$p"; done
           while IFS= read -r line; do
@@ -20,9 +20,12 @@ jobs:
               CONFIG_*=m) grep -qx "$name=y" config || scripts/config --file config --module "$name" ;;
             esac
           done < ../config/ps4.config
-          ./build.sh --option 3 use=General lto=ThinLTO jobs=$(nproc)
+          cp config .config
+          make LLVM=1 olddefconfig
+          make LLVM=1 -j$(nproc) bzImage
       - name: Upload bzImage
         uses: actions/upload-artifact@v4
         with:
           name: bzImage-sober
           path: ps4-linux/arch/x86/boot/bzImage
+          
